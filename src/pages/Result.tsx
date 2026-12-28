@@ -1,4 +1,4 @@
-import { useState, useEffect, SyntheticEvent } from "react";
+import { useState, useEffect, SyntheticEvent, useMemo } from "react";
 import {
   Box,
   Typography,
@@ -6,10 +6,12 @@ import {
   Card,
   CardContent,
   CircularProgress,
+  Alert,
   Container,
   Tabs,
   Tab,
   Chip,
+  Divider,
 } from "@mui/material";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { motion, AnimatePresence } from "framer-motion";
@@ -17,35 +19,41 @@ import NavBar from "../components/Nav/NavBar";
 import Footer from "../components/Footer";
 import axiosInstance from "../api/axiosInstance";
 
-// Unified Theme
+// Icons
+import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
+import CalendarTodayOutlinedIcon from "@mui/icons-material/CalendarTodayOutlined";
+import SEO from "../components/SEO";
+
 const theme = createTheme({
   palette: {
     primary: { main: "#FF5722" },
     secondary: { main: "#2196F3" },
-    background: { default: "#f8f9fa" },
-    text: { primary: "#2c3e50", secondary: "#7f8c8d" },
+    background: { default: "#f4f6f8" },
+    text: { primary: "#1a202c", secondary: "#64748b" },
   },
   typography: {
     fontFamily: "Poppins, sans-serif",
-    h4: { 
-      fontFamily: "Raleway, sans-serif", 
-      fontWeight: 800, 
-      color: "#FF5722",
-      textTransform: 'uppercase',
-      letterSpacing: '1px'
+    h4: {
+      fontFamily: "Raleway, sans-serif",
+      fontWeight: 800,
+      letterSpacing: "0.5px",
     },
   },
 });
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 15 },
-  visible: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 100 } },
-  exit: { opacity: 0, scale: 0.95, transition: { duration: 0.2 } }
+  hidden: { opacity: 0, y: 16 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring", stiffness: 120, damping: 18 },
+  },
+  exit: { opacity: 0, scale: 0.96, transition: { duration: 0.18 } },
 };
 
 type Result = {
-  league_name: string;
   id: number;
+  league_name: string;
   home_team_name: string;
   home_score: number;
   away_team_name: string;
@@ -55,14 +63,22 @@ type Result = {
   last_updated: string;
 };
 
+const formatMatchDate = (dateStr?: string): string | null => {
+  if (!dateStr) return null;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+};
+
 const ResultPage = () => {
   const [results, setResults] = useState<Result[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tabValue, setTabValue] = useState(0);
-
-  // Generate dynamic categories based on available leagues
-  const leagues = ["All Leagues", ...new Set(results.map(r => r.league_name))];
 
   useEffect(() => {
     const fetchResults = async () => {
@@ -70,7 +86,7 @@ const ResultPage = () => {
         const response = await axiosInstance.get("results/");
         setResults(response.data);
       } catch (err) {
-        setError("Failed to load match results.");
+        setError("Oops! Failed to load match results. Please try again later.");
       } finally {
         setLoading(false);
       }
@@ -78,154 +94,416 @@ const ResultPage = () => {
     fetchResults();
   }, []);
 
+  const leagueTabs = useMemo(() => {
+    const uniqueLeagues = Array.from(
+      new Set(results.map((r) => r.league_name).filter(Boolean))
+    );
+    return [
+      { label: "All Leagues", count: results.length },
+      ...uniqueLeagues.map((league) => ({
+        label: league,
+        count: results.filter((r) => r.league_name === league).length,
+      })),
+    ];
+  }, [results]);
+
   const handleTabChange = (_event: SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 
-  const filteredResults = tabValue === 0 
-    ? results 
-    : results.filter(r => r.league_name === leagues[tabValue]);
+  const filteredResults = useMemo(() => {
+    if (tabValue === 0) return results;
+    const selectedLeague = leagueTabs[tabValue]?.label;
+    return results.filter((r) => r.league_name === selectedLeague);
+  }, [results, leagueTabs, tabValue]);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', bgcolor: '#f8f9fa' }}>
-      <ThemeProvider theme={theme}>
-        
-        {/* --- FIXED HEADER BLOCK --- */}
-        <Box sx={{ position: 'sticky', top: 0, zIndex: 1200, bgcolor: 'white' }}>
-          <NavBar />
-          <Box sx={{ 
-            borderBottom: '1px solid #e0e0e0', 
-            pt: 2, 
-            pb: 2,
-            boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
-          }}>
-            <Typography variant="h4" sx={{ textAlign: "center", mb: 2, fontSize: {xs: '1.2rem', md: '1.8rem'} }}>
-              Latest Match Results
-            </Typography>
-            
-            <Container maxWidth="md">
-              <Tabs 
-                value={tabValue} 
-                onChange={handleTabChange} 
-                variant="scrollable"
-                scrollButtons="auto"
-                allowScrollButtonsMobile
-                sx={{ 
-                  minHeight: '40px',
-                  '& .MuiTabs-indicator': { display: 'none' },
-                  '& .MuiTabs-flexContainer': { gap: 1 }
+    <>
+    <SEO
+      title="Latest Match Results & League Scores"
+      description="Check the latest Clique Mambas match results, final scores, and league standings."
+      path="/results" />
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          minHeight: "100vh",
+          bgcolor: "#f4f6f8",
+        }}
+      >
+        <ThemeProvider theme={theme}>
+          {/* --- STICKY FROSTED HEADER --- */}
+          <Box
+            sx={{
+              position: "sticky",
+              top: 0,
+              zIndex: 1200,
+              bgcolor: "rgba(255, 255, 255, 0.94)",
+              backdropFilter: "blur(10px)",
+              borderBottom: "1px solid #e2e8f0",
+              boxShadow: "0 4px 20px rgba(15, 23, 42, 0.05)",
+            }}
+          >
+            <NavBar />
+
+            <Container maxWidth="lg" sx={{ py: { xs: 2, md: 2.5 } }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  flexDirection: { xs: "column", md: "row" },
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 2,
                 }}
               >
-                {leagues.map((league) => (
-                  <Tab 
-                    key={league} 
-                    label={league} 
-                    sx={{ 
-                      textTransform: 'none',
-                      fontWeight: 700,
-                      minHeight: '34px',
-                      borderRadius: '20px',
-                      fontSize: '0.8rem',
-                      color: 'text.secondary',
-                      border: '1px solid #eee',
-                      px: 2,
-                      '&.Mui-selected': { 
-                        color: 'white', 
-                        bgcolor: 'primary.main',
-                        borderColor: 'primary.main',
-                      }
-                    }} 
-                  />
-                ))}
-              </Tabs>
+                {/* Title + Subtitle */}
+                <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
+                  <Box
+                    sx={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 0.75,
+                      mb: 0.25,
+                    }}
+                  >
+                    <EmojiEventsIcon
+                      sx={{ fontSize: "1rem", color: "primary.main" }} />
+                    <Typography
+                      sx={{
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                        letterSpacing: "1.4px",
+                        textTransform: "uppercase",
+                        color: "primary.main",
+                      }}
+                    >
+                      Scoreboard
+                    </Typography>
+                  </Box>
+                  <Typography
+                    variant="h4"
+                    sx={{
+                      fontSize: { xs: "1.35rem", md: "1.75rem" },
+                      color: "#1a202c",
+                      lineHeight: 1.15,
+                    }}
+                  >
+                    Latest Match Results
+                  </Typography>
+                </Box>
+
+                {/* Pill Filter Tabs */}
+                <Tabs
+                  value={tabValue}
+                  onChange={handleTabChange}
+                  variant="scrollable"
+                  scrollButtons="auto"
+                  allowScrollButtonsMobile
+                  sx={{
+                    minHeight: "40px",
+                    bgcolor: "#f1f5f9",
+                    p: 0.5,
+                    borderRadius: "999px",
+                    maxWidth: "100%",
+                    "& .MuiTabs-indicator": { display: "none" },
+                    "& .MuiTabs-flexContainer": { gap: 0.5 },
+                  }}
+                >
+                  {leagueTabs.map((item) => (
+                    <Tab
+                      key={item.label}
+                      label={`${item.label} (${item.count})`}
+                      sx={{
+                        textTransform: "none",
+                        fontWeight: 600,
+                        minHeight: "34px",
+                        px: { xs: 1.5, sm: 2.25 },
+                        borderRadius: "999px",
+                        fontSize: "0.8rem",
+                        color: "text.secondary",
+                        transition: "all 0.2s ease",
+                        "&.Mui-selected": {
+                          color: "white",
+                          bgcolor: "primary.main",
+                          boxShadow: "0 4px 12px rgba(255, 87, 34, 0.32)",
+                        },
+                      }} />
+                  ))}
+                </Tabs>
+              </Box>
             </Container>
           </Box>
-        </Box>
 
-        {/* --- MAIN CONTENT --- */}
-        <Container maxWidth="lg" sx={{ py: 4, flexGrow: 1 }}>
-          {loading ? (
-            <Box sx={{ display: "flex", justifyContent: "center", mt: 10 }}><CircularProgress /></Box>
-          ) : (
-            <Grid container spacing={2} justifyContent="center">
-              <AnimatePresence mode="popLayout">
-                {filteredResults.map((result) => (
-                  <Grid item xs={12} sm={6} lg={4} key={result.id} sx={{ display: 'flex', justifyContent: 'center' }}>
-                    <motion.div 
-                      variants={itemVariants} 
-                      initial="hidden" 
-                      animate="visible" 
-                      exit="exit" 
-                      layout
-                      style={{ width: '100%' }}
-                    >
-                      <Card sx={{ 
-                        borderRadius: 3,
-                        overflow: 'hidden',
-                        border: '1px solid #eee',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
-                      }}>
-                        {/* League & Status Header */}
-                        <Box sx={{ 
-                          display: 'flex', 
-                          justifyContent: 'space-between', 
-                          alignItems: 'center', 
-                          px: 2, 
-                          py: 1, 
-                          bgcolor: '#f1f2f6',
-                          borderBottom: '1px solid #eee'
-                        }}>
-                          <Typography sx={{ fontSize: '0.7rem', fontWeight: 800, color: 'text.secondary', mr: 4 }}>
-                            {result.league_name}
-                          </Typography>
-                          <Chip 
-                            label={result.status} 
-                            size="small"
-                            sx={{ 
-                              height: '20px', 
-                              fontSize: '0.65rem', 
-                              fontWeight: 900, 
-                              bgcolor: result.status.toLowerCase() === 'final' ? 'primary.main' : 'secondary.main',
-                              color: 'white'
-                            }} 
-                          />
-                        </Box>
+          {/* --- MAIN CONTENT --- */}
+          <Container maxWidth="lg" sx={{ py: { xs: 3.5, md: 5 }, flexGrow: 1 }}>
+            {loading ? (
+              <Box
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  mt: 10,
+                  gap: 2,
+                }}
+              >
+                <CircularProgress color="primary" />
+                <Typography sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
+                  Loading match results...
+                </Typography>
+              </Box>
+            ) : error ? (
+              <Alert severity="error" sx={{ borderRadius: 3 }}>
+                {error}
+              </Alert>
+            ) : filteredResults.length === 0 ? (
+              <Box
+                sx={{
+                  textAlign: "center",
+                  py: 8,
+                  px: 3,
+                  bgcolor: "white",
+                  borderRadius: 4,
+                  border: "1px solid #e2e8f0",
+                }}
+              >
+                <EmojiEventsIcon
+                  sx={{ fontSize: 42, color: "#cbd5e1", mb: 1 }} />
+                <Typography
+                  sx={{ fontWeight: 700, color: "#1a202c", fontSize: "1.05rem" }}
+                >
+                  No match results available yet
+                </Typography>
+                <Typography
+                  sx={{ color: "text.secondary", fontSize: "0.85rem", mt: 0.5 }}
+                >
+                  Switch leagues above or check back after the next game wraps.
+                </Typography>
+              </Box>
+            ) : (
+              <Grid container spacing={3}>
+                <AnimatePresence mode="popLayout">
+                  {filteredResults.map((result) => {
+                    const isFinal = result.status.toLowerCase() === "final";
+                    const accentColor = isFinal ? "#FF5722" : "#2196F3";
+                    const homeWon = result.home_score > result.away_score;
+                    const awayWon = result.away_score > result.home_score;
+                    const matchDate = formatMatchDate(
+                      result.recorded_at || result.last_updated
+                    );
 
-                        <CardContent sx={{ p: 2 }}>
-                          {/* Home Team */}
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                            <Typography sx={{ fontWeight: 700, color: '#2c3e50' }}>{result.home_team_name}</Typography>
-                            <Typography sx={{ fontSize: '1.4rem', fontWeight: 900, color: result.home_score > result.away_score ? 'primary.main' : 'text.primary' }}>
-                              {result.home_score}
-                            </Typography>
-                          </Box>
+                    return (
+                      <Grid item xs={12} sm={6} lg={4} key={result.id}>
+                        <motion.div
+                          variants={itemVariants}
+                          initial="hidden"
+                          animate="visible"
+                          exit="exit"
+                          layout
+                          style={{ height: "100%" }}
+                        >
+                          <Card
+                            elevation={0}
+                            sx={{
+                              height: "100%",
+                              display: "flex",
+                              flexDirection: "column",
+                              justifyContent: "space-between",
+                              borderRadius: 4,
+                              bgcolor: "white",
+                              border: "1px solid #e2e8f0",
+                              boxShadow: "0 4px 16px rgba(15, 23, 42, 0.04)",
+                              overflow: "hidden",
+                              transition: "transform 0.22s ease, box-shadow 0.22s ease",
+                              "&:hover": {
+                                transform: "translateY(-5px)",
+                                boxShadow: "0 14px 30px rgba(15, 23, 42, 0.09)",
+                              },
+                            }}
+                          >
+                            {/* Top Accent Bar */}
+                            <Box
+                              sx={{
+                                height: "5px",
+                                width: "100%",
+                                bgcolor: accentColor,
+                              }} />
 
-                          {/* Away Team */}
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <Typography sx={{ fontWeight: 700, color: '#2c3e50' }}>{result.away_team_name}</Typography>
-                            <Typography sx={{ fontSize: '1.4rem', fontWeight: 900, color: result.away_score > result.home_score ? 'primary.main' : 'text.primary' }}>
-                              {result.away_score}
-                            </Typography>
-                          </Box>
-                        </CardContent>
+                            <CardContent
+                              sx={{
+                                p: 2.75,
+                                flexGrow: 1,
+                                display: "flex",
+                                flexDirection: "column",
+                                justifyContent: "space-between",
+                              }}
+                            >
+                              {/* Top Row: League & Match Status */}
+                              <Box
+                                sx={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  gap: 1,
+                                  mb: 2,
+                                }}
+                              >
+                                <Typography
+                                  sx={{
+                                    fontSize: "0.73rem",
+                                    fontWeight: 700,
+                                    color: "text.secondary",
+                                    textTransform: "uppercase",
+                                    letterSpacing: "0.5px",
+                                    whiteSpace: "nowrap",
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                  }}
+                                >
+                                  {result.league_name}
+                                </Typography>
 
-                        {/* Footer info */}
-                        {/* <Box sx={{ px: 2, pb: 1.5, textAlign: 'right' }}>
-                          <Typography sx={{ fontSize: '0.65rem', color: 'text.secondary' }}>
-                            Updated: {new Date(result.last_updated).toLocaleDateString()}
-                          </Typography>
-                        </Box> */}
-                      </Card>
-                    </motion.div>
-                  </Grid>
-                ))}
-              </AnimatePresence>
-            </Grid>
-          )}
-        </Container>
-      </ThemeProvider>
-      <Footer />
-    </Box>
+                                <Chip
+                                  label={result.status}
+                                  size="small"
+                                  sx={{
+                                    height: "24px",
+                                    fontSize: "0.68rem",
+                                    fontWeight: 800,
+                                    letterSpacing: "0.6px",
+                                    textTransform: "uppercase",
+                                    color: accentColor,
+                                    bgcolor: isFinal
+                                      ? "rgba(255, 87, 34, 0.1)"
+                                      : "rgba(33, 150, 243, 0.1)",
+                                    borderRadius: "999px",
+                                    flexShrink: 0,
+                                  }} />
+                              </Box>
+
+                              {/* Scoreboard Rows */}
+                              <Box
+                                sx={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: 1.25,
+                                }}
+                              >
+                                {/* Home Team */}
+                                <Box
+                                  sx={{
+                                    display: "flex",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    gap: 1.5,
+                                    p: 1.25,
+                                    borderRadius: 2.5,
+                                    bgcolor: homeWon
+                                      ? "rgba(255, 87, 34, 0.06)"
+                                      : "#f8fafc",
+                                  }}
+                                >
+                                  <Typography
+                                    sx={{
+                                      fontSize: "0.95rem",
+                                      fontWeight: homeWon ? 800 : 600,
+                                      color: homeWon ? "#1a202c" : "#334155",
+                                    }}
+                                  >
+                                    {result.home_team_name}
+                                  </Typography>
+                                  <Typography
+                                    sx={{
+                                      fontSize: "1.35rem",
+                                      fontWeight: 900,
+                                      color: homeWon
+                                        ? "primary.main"
+                                        : "#1a202c",
+                                      lineHeight: 1,
+                                    }}
+                                  >
+                                    {result.home_score}
+                                  </Typography>
+                                </Box>
+
+                                {/* Away Team */}
+                                <Box
+                                  sx={{
+                                    display: "flex",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    gap: 1.5,
+                                    p: 1.25,
+                                    borderRadius: 2.5,
+                                    bgcolor: awayWon
+                                      ? "rgba(255, 87, 34, 0.06)"
+                                      : "#f8fafc",
+                                  }}
+                                >
+                                  <Typography
+                                    sx={{
+                                      fontSize: "0.95rem",
+                                      fontWeight: awayWon ? 800 : 600,
+                                      color: awayWon ? "#1a202c" : "#334155",
+                                    }}
+                                  >
+                                    {result.away_team_name}
+                                  </Typography>
+                                  <Typography
+                                    sx={{
+                                      fontSize: "1.35rem",
+                                      fontWeight: 900,
+                                      color: awayWon
+                                        ? "primary.main"
+                                        : "#1a202c",
+                                      lineHeight: 1,
+                                    }}
+                                  >
+                                    {result.away_score}
+                                  </Typography>
+                                </Box>
+                              </Box>
+
+                              {matchDate && (
+                                <>
+                                  <Divider
+                                    sx={{ borderColor: "#f1f5f9", my: 1.75 }} />
+                                  <Box
+                                    sx={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: 0.75,
+                                    }}
+                                  >
+                                    <CalendarTodayOutlinedIcon
+                                      sx={{
+                                        fontSize: "0.85rem",
+                                        color: "#64748b",
+                                      }} />
+                                    <Typography
+                                      sx={{
+                                        fontSize: "0.75rem",
+                                        color: "text.secondary",
+                                      }}
+                                    >
+                                      {matchDate}
+                                    </Typography>
+                                  </Box>
+                                </>
+                              )}
+                            </CardContent>
+                          </Card>
+                        </motion.div>
+                      </Grid>
+                    );
+                  })}
+                </AnimatePresence>
+              </Grid>
+            )}
+          </Container>
+        </ThemeProvider>
+        <Footer />
+      </Box></>
   );
 };
 

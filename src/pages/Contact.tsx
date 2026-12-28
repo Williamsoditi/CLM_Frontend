@@ -80,7 +80,7 @@ const Contact = () => {
     try {
       // REPLACE 'YOUR_FORM_ID' with your actual Formspree ID
       // WILL CHANGE THIS TO THE CLIQUE MAMBAS FORMSPREE ID WHEN SET UP
-      const response = await fetch("https://formspree.io/f/xaqnegob", {
+      const response = await fetch("https://formspree.io/f/mzegobvk", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -109,7 +109,7 @@ const Contact = () => {
       } else {
         throw new Error("Submission failed.");
       }
-    } catch (error) {
+    } catch (error) { 
       setSubmitMessage("Error sending message. Please try again later.");
     } finally {
       setIsSubmitting(false);
