@@ -27,14 +27,13 @@ const Contact = () => {
   const [submitMessage, setSubmitMessage] = useState("");
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { id, value } = e.target;
     setFormData((prevData) => ({
       ...prevData,
       [id]: value,
     }));
-    // Clear error for the field as user types
     if (errors[id as FormFields]) {
       setErrors((prevErrors) => {
         const newErrors = { ...prevErrors };
@@ -45,15 +44,17 @@ const Contact = () => {
   };
 
   const validate = () => {
-    let newErrors: ErrorsType = {};
-    if (!formData.firstName) newErrors.firstName = "First name is required.";
-    if (!formData.lastName) newErrors.lastName = "Last name is required.";
-    if (!formData.email) {
+    const newErrors: ErrorsType = {};
+    if (!formData.firstName.trim())
+      newErrors.firstName = "First name is required.";
+    if (!formData.lastName.trim())
+      newErrors.lastName = "Last name is required.";
+    if (!formData.email.trim()) {
       newErrors.email = "Email is required.";
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = "Email address is invalid.";
     }
-    if (!formData.message) newErrors.message = "Message is required.";
+    if (!formData.message.trim()) newErrors.message = "Message is required.";
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -65,7 +66,7 @@ const Contact = () => {
     // 1. HONEYPOT CHECK: If the hidden field is filled, ignore the bot
     if (formData.honeypot) {
       console.warn("Bot detected.");
-      setSubmitMessage("Your message has been sent successfully!"); // Lie to the bot
+      setSubmitMessage("Your message has been sent successfully!");
       return;
     }
 
@@ -78,8 +79,6 @@ const Contact = () => {
     setSubmitMessage("");
 
     try {
-      // REPLACE 'YOUR_FORM_ID' with your actual Formspree ID
-      // WILL CHANGE THIS TO THE CLIQUE MAMBAS FORMSPREE ID WHEN SET UP
       const response = await fetch("https://formspree.io/f/mzegobvk", {
         method: "POST",
         headers: {
@@ -109,97 +108,98 @@ const Contact = () => {
       } else {
         throw new Error("Submission failed.");
       }
-    } catch (error) { 
+    } catch {
       setSubmitMessage("Error sending message. Please try again later.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Framer Motion animation variants
   const containerVariants = {
-    hidden: { opacity: 0, y: 50 },
+    hidden: { opacity: 0, y: 24 },
     visible: {
       opacity: 1,
       y: 0,
       transition: {
-        type: "spring",
-        stiffness: 100,
-        damping: 10,
-        when: "beforeChildren",
-        staggerChildren: 0.1,
+        type: "spring" as const,
+        stiffness: 110,
+        damping: 16,
+        when: "beforeChildren" as const,
+        staggerChildren: 0.08,
       },
     },
   };
 
   const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
+    hidden: { opacity: 0, y: 14 },
     visible: { opacity: 1, y: 0 },
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f1f2f6]">
       <NavBar />
-      <div className="flex-grow flex items-center justify-center py-10">
+      <main className="flex-grow flex items-center justify-center py-5 md:py-10">
         <motion.div
-          className="flex flex-col md:flex-row bg-white rounded-lg shadow-xl overflow-hidden max-w-6xl w-full mx-4 md:mx-auto"
+          className="flex flex-col md:flex-row bg-white rounded-xl md:rounded-2xl shadow-xl overflow-hidden max-w-6xl w-full mx-3 sm:mx-4 md:mx-auto border border-slate-200/80"
           variants={containerVariants}
           initial="hidden"
           animate="visible"
         >
-          {/* Left Section: "We'd love to hear from you" */}
-          <div className="w-full md:w-1/2 bg-gradient-to-r from-[#1a202c] to-gray-950/70 text-white p-8 md:p-16 flex flex-col justify-between relative overflow-hidden">
-            {/* Top-left logo */}
+          {/* Left Section: Brand & Pitch */}
+          <div className="w-full md:w-1/2 bg-gradient-to-r from-[#1a202c] to-gray-950/85 text-white p-5 sm:p-8 md:p-16 flex flex-col justify-between relative overflow-hidden">
             <motion.div
-              className="absolute top-4 left-4 md:top-8 md:left-8"
+              className="flex items-center justify-between md:block md:absolute md:top-8 md:left-8"
               variants={itemVariants}
             >
-              <span className="text-white text-lg font-semibold flex items-center md:block sm:hidden">
-                <a href="/">
-                  <div className="flex items-center font-bold">
-                    <img
-                      src={logo}
-                      alt="logo"
-                      className="block navbar-logo h-20 w-auto max-w-full rounded-md object-contain md:h-12 lg:h-16 xl:h-20"
-                    />
-                    {/* <p>Clique Mambas</p> */}
-                  </div>
-                </a>
-              </span>
+              <a href="/" className="inline-flex items-center gap-2.5">
+                <img
+                  src={logo}
+                  alt="Clique Mambas logo"
+                  className="h-11 sm:h-14 md:h-16 lg:h-20 w-auto max-w-full rounded-md object-contain"
+                />
+                <span className="text-sm font-bold tracking-wide uppercase md:hidden">
+                  Clique Mambas
+                </span>
+              </a>
             </motion.div>
 
             <motion.div className="relative z-10" variants={itemVariants}>
-              <h1 className="text-4xl md:text-6xl font-serif leading-tight mt-12 md:mt-20 mb-8">
-                We'd love to <br /> hear from you.
+              <p className="text-[11px] md:text-xs font-bold uppercase tracking-[0.2em] text-amber-400 mt-4 md:mt-20 mb-1.5">
+                Get In Touch
+              </p>
+              <h1 className="text-2xl sm:text-3xl md:text-6xl font-serif leading-tight mb-2 md:mb-8">
+                We'd love to <br className="hidden sm:inline" /> hear from you.
               </h1>
-            </motion.div>
-
-            {/* Bottom-left links */}
-            <motion.div
-              className="text-sm space-y-2 mt-auto relative z-10"
-              variants={itemVariants}
-            >
-              {/* <p className="text-gray-400">
-                Privacy Policy · Modern Day Statement · Social Impact Statement
-              </p> */}
             </motion.div>
           </div>
 
           {/* Right Section: Contact Form */}
-          <div className="w-full md:w-1/2 p-8 md:p-16 bg-white">
+          <div className="w-full md:w-1/2 p-5 sm:p-8 md:p-16 bg-white">
             <motion.h2
-              className="text-3xl md:text-4xl font-semibold mb-8 md:mb-10 text-gray-800"
+              className="text-xl sm:text-2xl md:text-4xl font-semibold mb-5 md:mb-10 text-gray-800"
               variants={itemVariants}
             >
               Contact us
             </motion.h2>
 
-            <form className="space-y-6" onSubmit={handleSubmit}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <form className="space-y-4 md:space-y-6" onSubmit={handleSubmit}>
+              {/* Honeypot */}
+              <input
+                type="text"
+                id="honeypot"
+                tabIndex={-1}
+                autoComplete="off"
+                value={formData.honeypot}
+                onChange={handleChange}
+                className="hidden"
+                aria-hidden="true"
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
                 <motion.div variants={itemVariants}>
                   <label
                     htmlFor="firstName"
-                    className="block text-sm font-medium text-gray-700 uppercase"
+                    className="block text-[11px] md:text-sm font-medium text-gray-700 uppercase tracking-wide"
                   >
                     FIRST NAME
                   </label>
@@ -210,7 +210,7 @@ const Contact = () => {
                     value={formData.firstName}
                     onChange={handleChange}
                     disabled={isSubmitting}
-                    className={`mt-1 block w-full px-0.5 border-0 border-b-2 ${
+                    className={`mt-1 block w-full px-0.5 py-1.5 text-sm md:text-base border-0 border-b-2 ${
                       errors.firstName ? "border-red-500" : "border-gray-300"
                     } focus:ring-0 focus:border-black placeholder-gray-400 text-gray-900 focus:outline-none transition-colors duration-200`}
                   />
@@ -220,10 +220,11 @@ const Contact = () => {
                     </p>
                   )}
                 </motion.div>
+
                 <motion.div variants={itemVariants}>
                   <label
                     htmlFor="lastName"
-                    className="block text-sm font-medium text-gray-700 uppercase"
+                    className="block text-[11px] md:text-sm font-medium text-gray-700 uppercase tracking-wide"
                   >
                     LAST NAME
                   </label>
@@ -234,7 +235,7 @@ const Contact = () => {
                     value={formData.lastName}
                     onChange={handleChange}
                     disabled={isSubmitting}
-                    className={`mt-1 block w-full px-0.5 border-0 border-b-2 ${
+                    className={`mt-1 block w-full px-0.5 py-1.5 text-sm md:text-base border-0 border-b-2 ${
                       errors.lastName ? "border-red-500" : "border-gray-300"
                     } focus:ring-0 focus:border-black placeholder-gray-400 text-gray-900 focus:outline-none transition-colors duration-200`}
                   />
@@ -246,11 +247,11 @@ const Contact = () => {
                 </motion.div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
                 <motion.div variants={itemVariants}>
                   <label
                     htmlFor="email"
-                    className="block text-sm font-medium text-gray-700 uppercase"
+                    className="block text-[11px] md:text-sm font-medium text-gray-700 uppercase tracking-wide"
                   >
                     EMAIL
                   </label>
@@ -261,7 +262,7 @@ const Contact = () => {
                     value={formData.email}
                     onChange={handleChange}
                     disabled={isSubmitting}
-                    className={`mt-1 block w-full px-0.5 border-0 border-b-2 ${
+                    className={`mt-1 block w-full px-0.5 py-1.5 text-sm md:text-base border-0 border-b-2 ${
                       errors.email ? "border-red-500" : "border-gray-300"
                     } focus:ring-0 focus:border-black placeholder-gray-400 text-gray-900 focus:outline-none transition-colors duration-200`}
                   />
@@ -269,10 +270,11 @@ const Contact = () => {
                     <p className="text-red-500 text-xs mt-1">{errors.email}</p>
                   )}
                 </motion.div>
+
                 <motion.div variants={itemVariants}>
                   <label
                     htmlFor="phoneNumber"
-                    className="block text-sm font-medium text-gray-700 uppercase"
+                    className="block text-[11px] md:text-sm font-medium text-gray-700 uppercase tracking-wide"
                   >
                     PHONE NUMBER
                   </label>
@@ -283,7 +285,7 @@ const Contact = () => {
                     value={formData.phoneNumber}
                     onChange={handleChange}
                     disabled={isSubmitting}
-                    className="mt-1 block w-full px-0.5 border-0 border-b-2 border-gray-300 focus:ring-0 focus:border-black placeholder-gray-400 text-gray-900 focus:outline-none transition-colors duration-200"
+                    className="mt-1 block w-full px-0.5 py-1.5 text-sm md:text-base border-0 border-b-2 border-gray-300 focus:ring-0 focus:border-black placeholder-gray-400 text-gray-900 focus:outline-none transition-colors duration-200"
                   />
                 </motion.div>
               </div>
@@ -291,7 +293,7 @@ const Contact = () => {
               <motion.div variants={itemVariants}>
                 <label
                   htmlFor="message"
-                  className="block text-sm font-medium text-gray-700 uppercase"
+                  className="block text-[11px] md:text-sm font-medium text-gray-700 uppercase tracking-wide"
                 >
                   MESSAGE
                 </label>
@@ -300,12 +302,12 @@ const Contact = () => {
                   placeholder="Enter your message"
                   value={formData.message}
                   onChange={handleChange}
-                  rows={4} // Use textarea for multi-line input
+                  rows={3}
                   disabled={isSubmitting}
-                  className={`mt-1 block w-full px-0.5 border-0 border-b-2 ${
+                  className={`mt-1 block w-full px-0.5 py-1.5 text-sm md:text-base border-0 border-b-2 ${
                     errors.message ? "border-red-500" : "border-gray-300"
                   } focus:ring-0 focus:border-black placeholder-gray-400 text-gray-900 resize-y focus:outline-none transition-colors duration-200`}
-                ></textarea>
+                />
                 {errors.message && (
                   <p className="text-red-500 text-xs mt-1">{errors.message}</p>
                 )}
@@ -313,14 +315,14 @@ const Contact = () => {
 
               {submitMessage && (
                 <motion.p
-                  className={`text-sm ${
+                  className={`text-xs md:text-sm ${
                     submitMessage.includes("successfully")
                       ? "text-green-600"
                       : "text-red-600"
-                  } mt-2`}
-                  initial={{ opacity: 0, y: -10 }}
+                  } mt-1`}
+                  initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
+                  transition={{ duration: 0.25 }}
                 >
                   {submitMessage}
                 </motion.p>
@@ -328,26 +330,26 @@ const Contact = () => {
 
               <motion.button
                 type="submit"
-                className="mt-8 flex items-center text-lg font-medium  group disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
+                className="mt-4 md:mt-8 flex items-center text-sm md:text-lg font-semibold text-gray-900 group disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
                 disabled={isSubmitting}
                 variants={itemVariants}
                 whileHover={{ x: 5 }}
               >
                 {isSubmitting ? "Submitting..." : "Submit"}
                 <span className="ml-2 transition-transform duration-200 group-hover:translate-x-1">
-                  &rarr;
+                  →
                 </span>
               </motion.button>
             </form>
 
             <motion.div
-              className="mt-12 md:mt-16 pt-8 border-t border-gray-200"
+              className="mt-7 md:mt-16 pt-4 md:pt-8 border-t border-gray-200"
               variants={itemVariants}
             >
-              <div className="mt-4 flex space-x-6 text-gray-500 text-sm">
+              <div className="flex flex-wrap gap-x-6 gap-y-2 text-gray-500 text-xs md:text-sm">
                 <a
                   href="mailto:cliquemambasmbb@gmail.com"
-                  className="hover:text-gray-800"
+                  className="hover:text-gray-800 break-all"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -365,7 +367,7 @@ const Contact = () => {
             </motion.div>
           </div>
         </motion.div>
-      </div>
+      </main>
       <Footer />
     </div>
   );
